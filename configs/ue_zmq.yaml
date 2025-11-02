@@ -1,0 +1,35 @@
+# ue_zmq.yaml
+rat: nr
+
+amf:
+  ip_addr: 10.53.1.2
+  port: 38412
+
+usim:
+  mode: soft
+  algo: milenage
+  opc: 63BFA50EE6523365FF14C1F45F88737D
+  k: 00112233445566778899aabbccddeeff
+  imsi: 001010123456780
+  imei: 353490069873319
+
+ru_sdr:
+  device_driver: zmq
+  device_args: tx_port=tcp://127.0.0.1:2001,rx_port=tcp://127.0.0.1:2000,base_srate=23.04e6
+  srate: 23.04
+  tx_gain: 50
+  rx_gain: 40
+
+cell_search:
+  dl_arfcn: 368500
+  band: 3
+
+pcap:
+  mac_enable: false
+  mac_filename: /tmp/ue_mac.pcap
+  nas_enable: false
+  nas_filename: /tmp/ue_nas.pcap
+
+log:
+  all_level: info
+  filename: /tmp/ue.log

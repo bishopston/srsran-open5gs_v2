@@ -1,0 +1,89 @@
+1) εκτος απο τον φακελο cd ~/srsran_ntn_project/srsRAN_Project , χρειαζεται να κανω το ιδιο και στον φακελο  
+
+
+# βασικά εργαλεία build
+sudo apt update
+sudo apt install -y build-essential cmake git pkg-config \
+  libfftw3-dev libmbedtls-dev libboost-program-options-dev \
+  libconfig++-dev libsctp-dev
+
+sudo apt-get install -y libzmq3-dev libczmq-dev
+
+# GNU Radio (broker για ZMQ)
+sudo apt install -y gnuradio
+
+
+git clone https://github.com/srsran/srsRAN_Project.git
+cd srsRAN_Project && mkdir build && cd build
+cmake ../ && make -j2
+
+
+
+sudo apt update
+sudo apt install -y libzmq3-dev libfftw3-dev libmbedtls-dev libsctp-dev \
+  libconfig++-dev libboost-program-options-dev libyaml-cpp-dev
+
+
+cd ~/srsran_ntn_project/srsRAN_4G/build
+rm -rf *
+cmake ../ -DENABLE_SRSUE=ON -DENABLE_SRSENB=ON -DENABLE_SRSEPC=ON -DENABLE_ZEROMQ=ON
+make -j2
+
+cd ~/srsran_ntn_project/srsRAN_Project/build
+rm -rf CMakeCache.txt CMakeFiles  # καθάρισε το cache
+cmake .. -DENABLE_ZEROMQ=ON -DENABLE_EXPORT=ON
+make -j2
+
+sudo docker logs -f open5gs_5gc
+
+sudo ./gnb -c ~/srsran_ntn_project/configs/gnb_zmq.yaml --log.all_level=info --log.ngap_level=debug
+
+sudo ./srsue ~/srsran_ntn_project/configs/ue1_zmq.conf --log.all_level=info --log.phy_level=debug --log.mac_level=debug
+
+
+python3 - << 'PY'
+import zmq
+ctx = zmq.Context()
+sub = ctx.socket(zmq.SUB)
+sub.connect("tcp://127.0.0.1:2000")   # λαμβάνει από gNB TX
+sub.setsockopt(zmq.SUBSCRIBE, b"")
+pub = ctx.socket(zmq.PUB)
+pub.bind("tcp://*:2100")              # στέλνει στο UE RX
+print("[broker] DL 2000 -> 2100 ready")
+while True:
+    pub.send(sub.recv())
+PY
+
+
+python3 - << 'PY'
+import zmq
+ctx = zmq.Context()
+sub = ctx.socket(zmq.SUB)
+sub.connect("tcp://127.0.0.1:2101")   # λαμβάνει από UE TX
+sub.setsockopt(zmq.SUBSCRIBE, b"")
+pub = ctx.socket(zmq.PUB)
+pub.bind("tcp://*:2001")              # στέλνει στο gNB RX
+print("[broker] UL 2101 -> 2001 ready")
+while True:
+    pub.send(sub.recv())
+PY
+
+
+# gNB
+cp ~/srsran_ntn_project/configs/gnb_zmq.yaml \
+   ~/srsran_ntn_project/srsRAN_Project/build/apps/gnb/gnb.yaml
+
+cd ~/srsran_ntn_project/srsRAN_Project/build/apps/gnb
+sudo ./gnb -c ./gnb.yaml
+
+# UE
+cp ~/srsran_ntn_project/configs/ue1_zmq.conf \
+   ~/srsran_ntn_project/srsRAN_4G/build/srsue/src/ue_rf.conf
+
+cd ~/srsran_ntn_project/srsRAN_4G/build/srsue/src
+sudo ./srsue ue_rf.conf
+
+
+http://localhost:9999/
+username: admin
+password: 1423
